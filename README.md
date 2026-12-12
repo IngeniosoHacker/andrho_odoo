@@ -58,6 +58,35 @@ en vivo activada y quita al apagarla (`andrho_set_enabled`). La palabra
 para pedir en las publicaciones es `andrho.live.claim_word` ("mío"). Al entregar una tarjeta no se manda SMS (`skip_sms`): a los
 compradores solo se les escribe por el Messenger del vendedor.
 
+**Diseño mixto.** El dueño opera el live desde el panel de AndRho (conectar
+la página, organizar, iniciar y terminar, seguir los comentarios y las
+reservas, publicar lo que no se vendió). Aquí no hay pantallas para operar
+el live: los lives y sus artículos son registros de solo lectura, y el
+personal trabaja en **Reservas** (kanban y lista por estado) y en las
+**Tarjetas de envío** (Esperando datos → Por preparar → Lista → Enviada →
+Entregada; se imprimen aquí). Desde 19.0.1.2.0: `-u andrho_live_sale`.
+
+### `andrho_social` (`addons/andrho_social`): Facebook e Instagram
+
+Lo que AndRho publica en Meta, dónde y cuándo. andrho-api ejecuta lo que el
+dueño aprueba en el panel y lo registra con `andrho_log`; Odoo nunca guarda
+tokens de Meta ni habla con Meta. Se instala la primera vez que el dueño
+acepta una sugerencia de Facebook.
+
+| Modelo | Qué es |
+|---|---|
+| `andrho.social.post` | Una publicación en la página, en Instagram, una sincronización del catálogo o un anuncio de Marketplace: texto, productos, enlace, programada para, publicada, estado (Por publicar → Programada → Publicada / Falló). |
+| `product.product` | `andrho_catalog_synced_at`: desde cuándo está en el catálogo de Meta. |
+
+Menú **Redes sociales**: Publicaciones, **Marketplace** (los anuncios que
+AndRho prepara: el personal o un Creator copia título, precio y texto en
+Marketplace, pega el enlace y toca "Ya lo publiqué"; Meta no tiene API de
+Marketplace para vendedores comunes) y Catálogo de Meta.
+
+Métodos para andrho-api: `andrho_log(vals)`, `andrho_set_result(vals)`,
+`andrho_marketplace_drafts(product_ids, suggestion_ref)` y
+`product.product.andrho_mark_catalog_synced(product_ids)`.
+
 ### `andrho_workforce` (`addons/andrho_workforce`): personal en obra
 
 Para constructoras y sitios sin computadora: el supervisor reporta por

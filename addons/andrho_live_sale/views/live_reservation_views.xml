@@ -1,0 +1,81 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <!-- Reservas: the items of every live as the staff sees them, by state.
+         Read-only: the live itself is operated from AndRho's panel; the
+         staff works the result here and on the shipping cards. -->
+    <record id="view_live_reservation_list" model="ir.ui.view">
+        <field name="name">andrho.live.sale.line.reservation.list</field>
+        <field name="model">andrho.live.sale.line</field>
+        <field name="arch" type="xml">
+            <list string="Reservas" create="0" edit="0" delete="0"
+                  decoration-success="state == 'confirmed'" decoration-warning="state == 'reserved'" decoration-muted="state in ('unsold', 'posted')">
+                <field name="claimed_at"/>
+                <field name="live_id"/>
+                <field name="live_name"/>
+                <field name="product_id"/>
+                <field name="price" sum="Total"/>
+                <field name="buyer_id"/>
+                <field name="partner_id" optional="hide"/>
+                <field name="card_id"/>
+                <field name="state" widget="badge"/>
+            </list>
+        </field>
+    </record>
+
+    <record id="view_live_reservation_kanban" model="ir.ui.view">
+        <field name="name">andrho.live.sale.line.reservation.kanban</field>
+        <field name="model">andrho.live.sale.line</field>
+        <field name="arch" type="xml">
+            <kanban default_group_by="state" create="0" class="o_kanban_small_column">
+                <field name="state"/>
+                <templates>
+                    <t t-name="card">
+                        <field name="live_name" class="fw-bold"/>
+                        <field name="product_id" class="text-muted small"/>
+                        <div><field name="buyer_id"/></div>
+                        <div class="d-flex justify-content-between">
+                            <field name="live_id" class="small"/>
+                            <span class="fw-bold">Q<field name="price"/></span>
+                        </div>
+                    </t>
+                </templates>
+            </kanban>
+        </field>
+    </record>
+
+    <record id="view_live_reservation_search" model="ir.ui.view">
+        <field name="name">andrho.live.sale.line.reservation.search</field>
+        <field name="model">andrho.live.sale.line</field>
+        <field name="arch" type="xml">
+            <search>
+                <field name="live_name"/>
+                <field name="product_id"/>
+                <field name="buyer_id"/>
+                <field name="live_id"/>
+                <filter name="reserved" string="Apartados" domain="[('state', '=', 'reserved')]"/>
+                <filter name="confirmed" string="Confirmados" domain="[('state', '=', 'confirmed')]"/>
+                <filter name="open" string="Apartados y confirmados" domain="[('state', 'in', ('reserved', 'confirmed'))]"/>
+                <filter name="unsold" string="Sin vender o publicados" domain="[('state', 'in', ('unsold', 'posted'))]"/>
+                <group>
+                    <filter name="by_state" string="Estado" context="{'group_by': 'state'}"/>
+                    <filter name="by_live" string="Live" context="{'group_by': 'live_id'}"/>
+                </group>
+            </search>
+        </field>
+    </record>
+
+    <record id="action_live_reservation" model="ir.actions.act_window">
+        <field name="name">Reservas</field>
+        <field name="res_model">andrho.live.sale.line</field>
+        <field name="view_mode">kanban,list</field>
+        <field name="view_ids" eval="[(5, 0, 0),
+            (0, 0, {'view_mode': 'kanban', 'view_id': ref('view_live_reservation_kanban')}),
+            (0, 0, {'view_mode': 'list', 'view_id': ref('view_live_reservation_list')})]"/>
+        <field name="search_view_id" ref="view_live_reservation_search"/>
+        <field name="context">{'search_default_open': 1}</field>
+        <field name="help" type="html">
+            <p class="o_view_nocontent_smiling_face">Aquí aparecen los artículos apartados y confirmados en tus lives</p>
+            <p>AndRho los aparta con el primer comentario y los confirma cuando el comprador dice "Sí" por Messenger.</p>
+        </field>
+    </record>
+</odoo>

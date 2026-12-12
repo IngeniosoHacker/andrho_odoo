@@ -31,7 +31,10 @@ class LiveCard(models.Model):
     discount_pct = fields.Float("Descuento (%)", default=0.0, help="Cliente frecuente.")
     total = fields.Float("Total", compute="_compute_totals", store=True)
     state = fields.Selection(
-        [("data", "Esperando datos"), ("ready", "Lista para enviar"), ("printed", "Impresa"), ("delivered", "Entregada")],
+        # The staff's flow in Odoo: waiting for the buyer's data, then
+        # to prepare, ready (card printed, package closed), shipped, delivered.
+        [("data", "Esperando datos"), ("ready", "Por preparar"), ("printed", "Lista"),
+         ("shipped", "Enviada"), ("delivered", "Entregada")],
         default="data", required=True, index=True,
     )
     picking_id = fields.Many2one("stock.picking", "Reserva en inventario", ondelete="set null")
@@ -119,6 +122,10 @@ class LiveCard(models.Model):
         cards = self.filtered(lambda c: c.state in ("ready", "printed", "data"))
         cards.filtered(lambda c: c.state == "ready").write({"state": "printed"})
         return self.env.ref("andrho_live_sale.action_report_shipping_cards").report_action(cards)
+
+    def action_shipped(self):
+        self.filtered(lambda c: c.state in ("ready", "printed")).write({"state": "shipped"})
+        return True
 
     def action_delivered(self):
         for c in self:

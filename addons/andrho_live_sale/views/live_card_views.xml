@@ -29,6 +29,7 @@
             <list string="Tarjetas de envío">
                 <header>
                     <button name="action_print_cards" type="object" string="Imprimir tarjetas"/>
+                    <button name="action_shipped" type="object" string="Marcar enviadas"/>
                     <button name="action_delivered" type="object" string="Marcar entregadas"/>
                 </header>
                 <field name="create_date" string="Fecha"/>
@@ -39,7 +40,7 @@
                 <field name="zone"/>
                 <field name="item_count"/>
                 <field name="total"/>
-                <field name="state" widget="badge"/>
+                <field name="state" widget="badge" decoration-warning="state in ('data', 'ready')" decoration-info="state in ('printed', 'shipped')" decoration-success="state == 'delivered'"/>
             </list>
         </field>
     </record>
@@ -51,8 +52,9 @@
             <form string="Tarjeta de envío">
                 <header>
                     <button name="action_print_cards" type="object" string="Imprimir" class="btn-primary"/>
+                    <button name="action_shipped" type="object" string="Enviada" invisible="state not in ('ready', 'printed')"/>
                     <button name="action_delivered" type="object" string="Entregada" invisible="state == 'delivered'"/>
-                    <field name="state" widget="statusbar"/>
+                    <field name="state" widget="statusbar" statusbar_visible="data,ready,printed,shipped,delivered"/>
                 </header>
                 <sheet>
                     <h1><field name="buyer_id"/></h1>

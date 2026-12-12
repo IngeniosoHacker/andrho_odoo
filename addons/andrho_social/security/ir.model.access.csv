@@ -1,0 +1,3 @@
+id,name,model_id:id,group_id:id,perm_read,perm_write,perm_create,perm_unlink
+access_andrho_social_post_user,andrho.social.post user,model_andrho_social_post,base.group_user,1,1,1,0
+access_andrho_social_post_manager,andrho.social.post manager,model_andrho_social_post,base.group_system,1,1,1,1

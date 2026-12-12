@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <menuitem id="menu_social_root" name="Redes sociales" sequence="6" web_icon="andrho_social,static/description/icon.png"/>
+    <menuitem id="menu_social_posts" name="Publicaciones" parent="menu_social_root" action="action_social_post" sequence="10"/>
+    <menuitem id="menu_social_marketplace" name="Marketplace" parent="menu_social_root" action="action_social_marketplace" sequence="20"/>
+    <menuitem id="menu_social_catalog" name="Catálogo de Meta" parent="menu_social_root" action="action_product_catalog" sequence="30"/>
+</odoo>

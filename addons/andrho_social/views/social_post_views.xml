@@ -1,0 +1,142 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <record id="view_social_post_list" model="ir.ui.view">
+        <field name="name">andrho.social.post.list</field>
+        <field name="model">andrho.social.post</field>
+        <field name="arch" type="xml">
+            <list string="Publicaciones" create="0"
+                  decoration-warning="state == 'draft'" decoration-info="state == 'scheduled'" decoration-danger="state == 'failed'">
+                <field name="create_date" string="Fecha"/>
+                <field name="channel"/>
+                <field name="kind" optional="hide"/>
+                <field name="name"/>
+                <field name="scheduled_at" optional="show"/>
+                <field name="published_at"/>
+                <field name="url" widget="url" optional="show"/>
+                <field name="state" widget="badge"/>
+            </list>
+        </field>
+    </record>
+
+    <record id="view_social_post_kanban" model="ir.ui.view">
+        <field name="name">andrho.social.post.kanban</field>
+        <field name="model">andrho.social.post</field>
+        <field name="arch" type="xml">
+            <kanban default_group_by="state" create="0" class="o_kanban_small_column">
+                <field name="state"/>
+                <templates>
+                    <t t-name="card">
+                        <field name="title" class="fw-bold"/>
+                        <field name="channel" class="text-muted small"/>
+                        <div t-if="record.price.raw_value">Q<field name="price"/></div>
+                        <field name="published_at" class="small"/>
+                    </t>
+                </templates>
+            </kanban>
+        </field>
+    </record>
+
+    <record id="view_social_post_form" model="ir.ui.view">
+        <field name="name">andrho.social.post.form</field>
+        <field name="model">andrho.social.post</field>
+        <field name="arch" type="xml">
+            <form string="Publicación" create="0">
+                <header>
+                    <button name="action_mark_published" type="object" string="Ya lo publiqué" class="btn-primary"
+                            invisible="channel != 'marketplace' or state != 'draft'"/>
+                    <button name="action_back_to_draft" type="object" string="Volver a por publicar"
+                            invisible="channel != 'marketplace' or state != 'published'"/>
+                    <field name="state" widget="statusbar" statusbar_visible="draft,scheduled,published"/>
+                </header>
+                <sheet>
+                    <div class="alert alert-info" role="status" invisible="channel != 'marketplace' or state != 'draft'">
+                        Copia el título, el precio y el texto en Marketplace, sube las fotos del producto y publícalo. Después pega aquí el enlace del anuncio y toca "Ya lo publiqué".
+                    </div>
+                    <div class="alert alert-danger" role="alert" invisible="state != 'failed'">
+                        <field name="error"/>
+                    </div>
+                    <h1><field name="name"/></h1>
+                    <group>
+                        <group>
+                            <field name="channel" readonly="1"/>
+                            <field name="kind" readonly="1"/>
+                            <field name="title" widget="CopyClipboardChar" readonly="channel != 'marketplace'"/>
+                            <field name="price" readonly="channel != 'marketplace'"/>
+                            <field name="url" widget="url" readonly="channel != 'marketplace'"/>
+                        </group>
+                        <group>
+                            <field name="page_ref"/>
+                            <field name="scheduled_at" readonly="1"/>
+                            <field name="published_at" readonly="1"/>
+                            <field name="published_by"/>
+                            <field name="external_id"/>
+                            <field name="suggestion_ref" groups="base.group_system"/>
+                        </group>
+                    </group>
+                    <label for="caption"/>
+                    <field name="caption" widget="CopyClipboardText" readonly="channel != 'marketplace'"/>
+                    <field name="product_ids" readonly="1">
+                        <kanban>
+                            <templates>
+                                <t t-name="card" class="flex-row">
+                                    <field name="image_128" widget="image" class="me-2" options="{'size': [64, 64]}"/>
+                                    <div><field name="display_name" class="fw-bold"/></div>
+                                </t>
+                            </templates>
+                        </kanban>
+                    </field>
+                </sheet>
+            </form>
+        </field>
+    </record>
+
+    <record id="view_social_post_search" model="ir.ui.view">
+        <field name="name">andrho.social.post.search</field>
+        <field name="model">andrho.social.post</field>
+        <field name="arch" type="xml">
+            <search>
+                <field name="name"/>
+                <field name="product_ids"/>
+                <filter name="facebook" string="Facebook" domain="[('channel', '=', 'facebook')]"/>
+                <filter name="instagram" string="Instagram" domain="[('channel', '=', 'instagram')]"/>
+                <filter name="catalog" string="Catálogo" domain="[('channel', '=', 'catalog')]"/>
+                <separator/>
+                <filter name="to_publish" string="Por publicar" domain="[('state', '=', 'draft')]"/>
+                <filter name="scheduled" string="Programadas" domain="[('state', '=', 'scheduled')]"/>
+                <filter name="failed" string="Fallaron" domain="[('state', '=', 'failed')]"/>
+                <group>
+                    <filter name="by_channel" string="Dónde" context="{'group_by': 'channel'}"/>
+                    <filter name="by_state" string="Estado" context="{'group_by': 'state'}"/>
+                </group>
+            </search>
+        </field>
+    </record>
+
+    <record id="action_social_post" model="ir.actions.act_window">
+        <field name="name">Publicaciones</field>
+        <field name="res_model">andrho.social.post</field>
+        <field name="view_mode">list,form</field>
+        <field name="domain">[('channel', '!=', 'marketplace')]</field>
+        <field name="search_view_id" ref="view_social_post_search"/>
+        <field name="help" type="html">
+            <p class="o_view_nocontent_smiling_face">Aquí queda todo lo que AndRho publica por ti</p>
+            <p>Cuando aceptas una sugerencia de Facebook e Instagram en AndRho, aquí ves qué se publicó, dónde y cuándo.</p>
+        </field>
+    </record>
+
+    <record id="action_social_marketplace" model="ir.actions.act_window">
+        <field name="name">Marketplace</field>
+        <field name="res_model">andrho.social.post</field>
+        <field name="view_mode">kanban,list,form</field>
+        <field name="view_ids" eval="[(5, 0, 0),
+            (0, 0, {'view_mode': 'kanban', 'view_id': ref('view_social_post_kanban')}),
+            (0, 0, {'view_mode': 'list', 'view_id': ref('view_social_post_list')}),
+            (0, 0, {'view_mode': 'form', 'view_id': ref('view_social_post_form')})]"/>
+        <field name="domain">[('channel', '=', 'marketplace')]</field>
+        <field name="search_view_id" ref="view_social_post_search"/>
+        <field name="help" type="html">
+            <p class="o_view_nocontent_smiling_face">Los anuncios de Marketplace que AndRho prepara</p>
+            <p>Meta no deja publicar en Marketplace de forma automática: AndRho deja aquí cada anuncio listo para copiar.</p>
+        </field>
+    </record>
+</odoo>

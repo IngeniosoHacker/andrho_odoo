@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <record id="view_product_catalog_list" model="ir.ui.view">
+        <field name="name">product.product.andrho.catalog.list</field>
+        <field name="model">product.product</field>
+        <field name="arch" type="xml">
+            <list string="Catálogo de Meta" create="0" edit="0">
+                <field name="image_128" widget="image" options="{'size': [32, 32]}"/>
+                <field name="display_name"/>
+                <field name="lst_price"/>
+                <field name="qty_available"/>
+                <field name="andrho_catalog_synced_at"/>
+            </list>
+        </field>
+    </record>
+
+    <record id="action_product_catalog" model="ir.actions.act_window">
+        <field name="name">Catálogo de Meta</field>
+        <field name="res_model">product.product</field>
+        <field name="view_mode">list</field>
+        <field name="view_id" ref="view_product_catalog_list"/>
+        <field name="domain">[('andrho_catalog_synced_at', '!=', False)]</field>
+        <field name="help" type="html">
+            <p class="o_view_nocontent_smiling_face">Todavía no hay productos en tu catálogo de Meta</p>
+            <p>AndRho te sugiere qué agregar; cuando aceptas, aparecen aquí.</p>
+        </field>
+    </record>
+</odoo>

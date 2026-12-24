@@ -37,5 +37,5 @@ class ResUsers(models.Model):
             "email": login,
             "name": name or login,
             "group_ids": [(6, 0, groups.ids)],
-            "action_id": self.env.ref("stock.stock_picking_type_action").id,
+            "action_id": self.env.ref("andrho_core.action_andrho_home").id,
         })

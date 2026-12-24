@@ -1,0 +1,15 @@
+<odoo>
+    <!-- AndRho's home inside the ERP: the account's modules as cards
+         (static/src/home). Everyone lands here from the dashboard. -->
+    <record id="action_andrho_home" model="ir.actions.client">
+        <field name="name">Inicio</field>
+        <field name="tag">andrho_home</field>
+        <field name="path">inicio</field>
+    </record>
+
+    <!-- First in the apps menu, so there is always a way back. The cards
+         leave it out. -->
+    <menuitem id="menu_andrho_home" name="Inicio" sequence="0"
+              action="action_andrho_home"
+              web_icon="andrho_core,static/description/icon.png"/>
+</odoo>

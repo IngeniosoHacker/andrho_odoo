@@ -1,0 +1,114 @@
+// AndRho's home in the ERP: one card per module, like the dashboard's cards.
+.o_andrho_home {
+    background: #f5f7fb;
+}
+.o_andrho_home_inner {
+    width: 100%;
+    max-width: 1080px;
+    margin: 0 auto;
+    padding: 40px 24px 56px;
+}
+.o_andrho_home_head {
+    margin-bottom: 28px;
+    h1 {
+        font-family: "Space Grotesk", "Inter", sans-serif;
+        font-size: 2.25rem;
+        font-weight: 700;
+        letter-spacing: -0.02em;
+        color: $o-andrho-ink;
+        margin: 0 0 6px;
+    }
+    p {
+        font-size: 1.05rem;
+        color: #475569;
+        margin: 0;
+    }
+}
+.o_andrho_home_grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+    gap: 16px;
+}
+.o_andrho_home_card {
+    display: flex;
+    align-items: center;
+    gap: 16px;
+    width: 100%;
+    min-height: 104px;
+    padding: 20px;
+    text-align: left;
+    background: #fff;
+    border: 1px solid #e2e8f0;
+    border-radius: 16px;
+    box-shadow: 0 1px 2px rgba(11, 16, 32, 0.04);
+    transition: border-color 0.15s, box-shadow 0.15s, transform 0.15s;
+    &:hover,
+    &:focus-visible {
+        border-color: $o-andrho-teal;
+        box-shadow: 0 8px 24px rgba(11, 16, 32, 0.08);
+        transform: translateY(-2px);
+        outline: none;
+        .o_andrho_home_go {
+            color: $o-andrho-teal;
+            transform: translateX(3px);
+        }
+    }
+}
+.o_andrho_home_icon {
+    flex: none;
+    width: 56px;
+    height: 56px;
+    border-radius: 14px;
+    object-fit: contain;
+}
+.o_andrho_home_icon_empty {
+    display: grid;
+    place-items: center;
+    background: $o-andrho-ink;
+    color: $o-andrho-mint;
+    font-family: "Space Grotesk", "Inter", sans-serif;
+    font-size: 1.5rem;
+    font-weight: 700;
+}
+.o_andrho_home_text {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    min-width: 0;
+    flex: 1;
+}
+.o_andrho_home_name {
+    font-family: "Space Grotesk", "Inter", sans-serif;
+    font-size: 1.15rem;
+    font-weight: 700;
+    color: $o-andrho-ink;
+}
+.o_andrho_home_about {
+    font-size: 0.95rem;
+    line-height: 1.4;
+    color: #475569;
+}
+.o_andrho_home_go {
+    flex: none;
+    font-size: 1.25rem;
+    color: #94a3b8;
+    transition: color 0.15s, transform 0.15s;
+}
+.o_andrho_home_empty {
+    color: #475569;
+}
+.o_andrho_home_back {
+    margin: 32px 0 0;
+    a {
+        font-weight: 600;
+        color: $o-andrho-teal;
+    }
+}
+@media (max-width: 575.98px) {
+    .o_andrho_home_inner {
+        padding: 24px 14px 40px;
+    }
+    .o_andrho_home_head h1 {
+        font-size: 1.75rem;
+    }
+}

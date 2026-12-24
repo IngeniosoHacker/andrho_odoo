@@ -1,6 +1,7 @@
 from odoo import api, models
 from odoo.exceptions import AccessDenied
 
+from ..hooks import LANG, TZ
 from .sso import verify_token
 
 # AndRho roles that administer the ERP; anyone else is an inventory user.
@@ -38,4 +39,6 @@ class ResUsers(models.Model):
             "name": name or login,
             "group_ids": [(6, 0, groups.ids)],
             "action_id": self.env.ref("andrho_core.action_andrho_home").id,
+            "lang": LANG,
+            "tz": TZ,
         })

@@ -12,6 +12,26 @@ MENUS_TO_HIDE = [
     "mail.menu_root_discuss",
 ]
 
+# Every AndRho ERP speaks Guatemalan Spanish (Odoo loads es, then es_419,
+# then es_GT) in Guatemala's time zone. Modules installed later get their
+# Spanish too: Odoo loads the terms of every active language on install.
+LANG = "es_GT"
+TZ = "America/Guatemala"
+
+
+def set_spanish(env):
+    """Activates es_GT with its translations and makes it everyone's
+    language: users, companies, and the default for new contacts. Time zone
+    only where none was set."""
+    env["res.lang"]._activate_lang(LANG)
+    env["ir.module.module"].search([("state", "=", "installed")])._update_translations([LANG])
+    env["ir.default"].set("res.partner", "lang", LANG)
+    env["ir.default"].set("res.partner", "tz", TZ)
+    users = env["res.users"].with_context(active_test=False).search([])
+    users.write({"lang": LANG})
+    users.filtered(lambda u: not u.tz).write({"tz": TZ})
+    env["res.company"].search([]).partner_id.write({"lang": LANG})
+
 
 def post_init_hook(env):
     for xmlid in CRONS_TO_DISABLE:
@@ -25,3 +45,5 @@ def post_init_hook(env):
             menu.active = False
 
     env["digest.digest"].search([]).write({"state": "deactivated"})
+
+    set_spanish(env)

@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<templates xml:space="preserve">
+    <t t-name="andrho_core.Home">
+        <div class="o_andrho_home o_action h-100 overflow-auto">
+            <div class="o_andrho_home_inner">
+                <header class="o_andrho_home_head">
+                    <h1>Hola<t t-if="userName">, <t t-esc="userName"/></t></h1>
+                    <p>Estos son los módulos de tu ERP. Toca uno para entrar.</p>
+                </header>
+                <div class="o_andrho_home_grid">
+                    <button t-foreach="apps" t-as="card" t-key="card.app.id" type="button"
+                            class="o_andrho_home_card" t-on-click="() => this.open(card.app)">
+                        <img t-if="card.app.webIconData" class="o_andrho_home_icon" t-att-src="card.app.webIconData" alt=""/>
+                        <span t-else="" class="o_andrho_home_icon o_andrho_home_icon_empty" t-esc="card.name[0]"/>
+                        <span class="o_andrho_home_text">
+                            <span class="o_andrho_home_name" t-esc="card.name"/>
+                            <span t-if="card.about" class="o_andrho_home_about" t-esc="card.about"/>
+                        </span>
+                        <span class="o_andrho_home_go" aria-hidden="true">→</span>
+                    </button>
+                </div>
+                <p t-if="!apps.length" class="o_andrho_home_empty">Tu ERP todavía no tiene módulos activos.</p>
+                <p t-if="dashboardUrl" class="o_andrho_home_back">
+                    <a t-att-href="dashboardUrl">← Volver a AndRho</a>
+                </p>
+            </div>
+        </div>
+    </t>
+</templates>

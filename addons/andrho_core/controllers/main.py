@@ -11,8 +11,8 @@ from ..models.sso import DASHBOARD_PARAM, verify_token
 _logger = logging.getLogger(__name__)
 
 
-# Everyone lands on Inventario's overview, every account's base.
-HOME = "/odoo/action-stock.stock_picking_type_action"
+# Everyone lands on AndRho's home: their modules as cards (data/home.xml).
+HOME = "/odoo/inicio"
 
 
 def _dashboard_url():

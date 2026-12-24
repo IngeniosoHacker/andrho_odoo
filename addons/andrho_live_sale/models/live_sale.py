@@ -14,8 +14,10 @@ Item states:
   unsold     the live ended without a buyer
   posted     published on the Page after the live ("comenta Mío")
 """
+import re
+
 from odoo import api, fields, models
-from odoo.exceptions import UserError
+from odoo.exceptions import UserError, ValidationError
 
 STATES = [
     ("available", "Disponible"),
@@ -24,6 +26,18 @@ STATES = [
     ("unsold", "No vendido"),
     ("posted", "Publicado"),
 ]
+
+
+# A live's link must be from its channel. TikTok's is the seller's live page
+# (tiktok.com/@usuario/live), known before going on air; Facebook's only
+# exists once on air, and AndRho finds the live on the Page by itself, so
+# there it's optional.
+URL_PATTERNS = {
+    "tiktok": re.compile(r"^https?://(www\.|m\.|vm\.|vt\.)?tiktok\.com/\S+$", re.I),
+    "facebook": re.compile(r"^https?://((www|m|web|business)\.)?(facebook\.com|fb\.watch|fb\.com)/\S*$", re.I),
+    "instagram": re.compile(r"^https?://(www\.)?instagram\.com/\S*$", re.I),
+}
+CHANNEL_NAMES = {"tiktok": "TikTok", "facebook": "Facebook", "instagram": "Instagram"}
 
 
 class LiveSale(models.Model):
@@ -35,10 +49,17 @@ class LiveSale(models.Model):
     date = fields.Datetime("Fecha", default=fields.Datetime.now, required=True)
     state = fields.Selection(
         [("draft", "Preparando"), ("ready", "Organizado"), ("live", "En vivo"), ("done", "Terminado")],
-        default="draft", required=True, index=True,
+        string="Estado", default="draft", required=True, index=True,
     )
-    channel = fields.Selection([("facebook", "Facebook"), ("instagram", "Instagram")], default="facebook", required=True)
-    live_url = fields.Char("Enlace del live")
+    channel = fields.Selection(
+        [("facebook", "Facebook"), ("instagram", "Instagram"), ("tiktok", "TikTok")],
+        string="Canal", default="facebook", required=True, index=True,
+    )
+    live_url = fields.Char(
+        "Enlace del live",
+        help="TikTok: el enlace de tu live (tiktok.com/@usuario/live). Facebook: opcional; "
+             "AndRho encuentra tu live al aire en tu Página.",
+    )
     platform_live_id = fields.Char("ID del live en Meta", index=True)
     started_at = fields.Datetime("Inició")
     ended_at = fields.Datetime("Terminó")
@@ -67,6 +88,46 @@ class LiveSale(models.Model):
     def _compute_current(self):
         for live in self:
             live.current_line_id = live.line_ids.filtered(lambda l: l.state == "available")[:1]
+
+    @api.constrains("live_url", "channel")
+    def _check_live_url(self):
+        for live in self:
+            url = (live.live_url or "").strip()
+            pattern = URL_PATTERNS.get(live.channel)
+            if url and pattern and not pattern.match(url):
+                raise ValidationError(
+                    "Ese enlace no es de %s. Pega el enlace de tu live de %s."
+                    % (CHANNEL_NAMES[live.channel], CHANNEL_NAMES[live.channel])
+                )
+
+    @api.model
+    def default_get(self, fields_list):
+        """A new TikTok live starts with the link of the last one: a seller's
+        TikTok live page doesn't change."""
+        vals = super().default_get(fields_list)
+        if vals.get("channel") == "tiktok" and "live_url" in fields_list and not vals.get("live_url"):
+            last = self.search([("channel", "=", "tiktok"), ("live_url", "!=", False)], limit=1)
+            if last:
+                vals["live_url"] = last.live_url
+        return vals
+
+    # -- organized in the ERP (Facebook and TikTok tabs) --------------------
+
+    def action_organize(self):
+        """Preparando -> Organizado: it has items, and TikTok has its link."""
+        for live in self:
+            if live.state != "draft":
+                continue
+            if not live.line_ids:
+                raise UserError("Agrega al menos un producto al live.")
+            if live.channel == "tiktok" and not live.live_url:
+                raise UserError("Pega el enlace de tu live de TikTok (tiktok.com/@usuario/live).")
+            live.state = "ready"
+        return True
+
+    def action_back_to_draft(self):
+        self.filtered(lambda l: l.state == "ready").write({"state": "draft"})
+        return True
 
     # -- called by andrho-api ---------------------------------------------
 
@@ -170,10 +231,11 @@ class LiveSaleLine(models.Model):
     live_id = fields.Many2one("andrho.live.sale", "Live", ondelete="cascade", index=True)
     sequence = fields.Integer("Orden", default=10)
     product_id = fields.Many2one("product.product", "Producto", required=True, ondelete="restrict")
-    image_128 = fields.Image(related="product_id.image_128")
+    image_128 = fields.Image(related="product_id.image_128", string="Foto")
+    qty_available = fields.Float(related="product_id.qty_available", string="En inventario")
     live_name = fields.Char("Nombre en el live", required=True, help="Lo que dices en el live y lo que el comprador comenta.")
     price = fields.Float("Precio", required=True)
-    state = fields.Selection(STATES, default="available", required=True, index=True)
+    state = fields.Selection(STATES, string="Estado", default="available", required=True, index=True)
     buyer_id = fields.Many2one("andrho.live.buyer", "Comprador", ondelete="set null")
     partner_id = fields.Many2one(related="buyer_id.partner_id", string="Contacto")
     card_id = fields.Many2one("andrho.live.card", "Tarjeta de envío", ondelete="set null")
@@ -185,6 +247,19 @@ class LiveSaleLine(models.Model):
     _live_name_uniq = models.Constraint(
         "UNIQUE(live_id, live_name)", "Cada artículo del live necesita un nombre distinto."
     )
+
+    @api.onchange("product_id")
+    def _onchange_product_id(self):
+        """Picking a product fills its price and a live name that no other
+        item of this live has ("Blusa roja 2")."""
+        if not self.product_id:
+            return
+        self.price = self.product_id.lst_price
+        taken = set((self.live_id.line_ids - self).mapped("live_name"))
+        base, n = self.product_id.name, 1
+        while "%s %d" % (base, n) in taken:
+            n += 1
+        self.live_name = "%s %d" % (base, n)
 
     def _andrho_dict(self):
         self.ensure_one()

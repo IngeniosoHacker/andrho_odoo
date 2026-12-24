@@ -4,62 +4,84 @@
         <field name="name">andrho.live.sale.list</field>
         <field name="model">andrho.live.sale</field>
         <field name="arch" type="xml">
-            <list string="Historial de lives" create="0">
+            <list string="Lives">
                 <field name="date"/>
                 <field name="name"/>
-                <field name="channel"/>
+                <field name="channel" column_invisible="context.get('default_channel')"/>
                 <field name="item_count"/>
-                <field name="sold_count"/>
-                <field name="unsold_count"/>
-                <field name="buyer_count"/>
-                <field name="revenue" sum="Total" widget="monetary" options="{'currency_field': False}"/>
+                <field name="sold_count" column_invisible="context.get('default_channel') == 'tiktok'"/>
+                <field name="unsold_count" column_invisible="context.get('default_channel') == 'tiktok'"/>
+                <field name="buyer_count" column_invisible="context.get('default_channel') == 'tiktok'"/>
+                <field name="revenue" sum="Total" widget="monetary" options="{'currency_field': False}" column_invisible="context.get('default_channel') == 'tiktok'"/>
                 <field name="state" widget="badge" decoration-success="state == 'done'" decoration-warning="state == 'live'" decoration-info="state == 'ready'"/>
             </list>
         </field>
     </record>
 
+    <!-- Organized here (the Facebook and TikTok tabs) or from AndRho's panel:
+         editable while it's being prepared, read-only once on air. -->
     <record id="view_live_sale_form" model="ir.ui.view">
         <field name="name">andrho.live.sale.form</field>
         <field name="model">andrho.live.sale</field>
         <field name="arch" type="xml">
-            <form string="Venta en vivo" create="0">
+            <form string="Venta en vivo">
                 <header>
+                    <button name="action_organize" type="object" string="Marcar como organizado" class="btn-primary" invisible="state != 'draft'"/>
+                    <button name="action_back_to_draft" type="object" string="Seguir preparando" invisible="state != 'ready'"/>
                     <field name="state" widget="statusbar" statusbar_visible="draft,ready,live,done"/>
                 </header>
                 <sheet>
                     <div class="oe_title">
-                        <h1><field name="name"/></h1>
+                        <h1><field name="name" placeholder="Live del viernes" readonly="state in ('live', 'done')"/></h1>
                     </div>
                     <group>
                         <group>
-                            <field name="date"/>
-                            <field name="channel"/>
-                            <field name="live_url" widget="url"/>
+                            <field name="channel" readonly="1" force_save="1"/>
+                            <field name="date" readonly="state in ('live', 'done')"/>
+                            <field name="live_url" widget="url" readonly="state == 'done'"
+                                   placeholder="Pega el enlace de tu live"
+                                   required="channel == 'tiktok' and state != 'draft'"/>
                         </group>
-                        <group>
+                        <group invisible="channel == 'tiktok' or state == 'draft'">
                             <field name="sold_count"/>
                             <field name="reserved_count"/>
                             <field name="unsold_count"/>
                             <field name="revenue"/>
                         </group>
+                        <group invisible="channel == 'tiktok' or state != 'draft'">
+                            <div class="text-muted" colspan="2">
+                                Elige los productos de tu inventario y el nombre con el que los dirás en el live.
+                                Cuando lo tengas listo, márcalo como organizado y tócale "Empezar" en el panel de AndRho
+                                al salir en vivo en tu Página: AndRho encuentra tu live solo, no hace falta el enlace.
+                            </div>
+                        </group>
+                        <group invisible="channel != 'tiktok'">
+                            <div class="text-muted" colspan="2">
+                                Elige los productos de tu inventario para este live y pega el enlace de tu live de TikTok.
+                                Por ahora AndRho guarda el live y sus productos; TikTok no deja que otras apps lean los comentarios.
+                            </div>
+                        </group>
                     </group>
                     <notebook>
-                        <page string="Orden de venta" name="lines">
-                            <field name="line_ids" readonly="1">
-                                <list create="0" delete="0" decoration-success="state == 'confirmed'" decoration-warning="state == 'reserved'" decoration-muted="state in ('unsold', 'posted')">
+                        <page string="Productos del live" name="lines">
+                            <field name="line_ids" readonly="state in ('live', 'done')"
+                                   context="{'default_live_id': id}">
+                                <list editable="bottom" decoration-success="state == 'confirmed'" decoration-warning="state == 'reserved'" decoration-muted="state in ('unsold', 'posted')">
                                     <field name="sequence" widget="handle"/>
-                                    <field name="image_128" widget="image" options="{'size': [40, 40]}"/>
+                                    <field name="image_128" widget="image" options="{'size': [40, 40]}" readonly="1"/>
+                                    <field name="product_id" domain="[('sale_ok', '=', True), ('type', '=', 'consu')]"
+                                           options="{'no_create': True}"/>
+                                    <field name="qty_available" readonly="1" decoration-danger="qty_available &lt;= 0"/>
                                     <field name="live_name"/>
-                                    <field name="product_id"/>
                                     <field name="price"/>
-                                    <field name="state" widget="badge"/>
-                                    <field name="buyer_id"/>
-                                    <field name="comment_text" optional="hide"/>
+                                    <field name="state" widget="badge" readonly="1" column_invisible="parent.channel == 'tiktok'"/>
+                                    <field name="buyer_id" readonly="1" column_invisible="parent.channel == 'tiktok'"/>
+                                    <field name="comment_text" optional="hide" readonly="1" column_invisible="parent.channel == 'tiktok'"/>
                                 </list>
                             </field>
                         </page>
-                        <page string="Tarjetas de envío" name="cards">
-                            <field name="card_ids">
+                        <page string="Tarjetas de envío" name="cards" invisible="channel == 'tiktok'">
+                            <field name="card_ids" readonly="1">
                                 <list>
                                     <field name="buyer_id"/>
                                     <field name="phone"/>
@@ -85,6 +107,10 @@
                 <field name="name"/>
                 <filter name="live" string="En vivo" domain="[('state', '=', 'live')]"/>
                 <filter name="done" string="Terminados" domain="[('state', '=', 'done')]"/>
+                <filter name="to_do" string="Por hacer" domain="[('state', 'in', ('draft', 'ready'))]"/>
+                <group>
+                    <filter name="by_channel" string="Canal" context="{'group_by': 'channel'}"/>
+                </group>
             </search>
         </field>
     </record>
@@ -94,8 +120,34 @@
         <field name="res_model">andrho.live.sale</field>
         <field name="view_mode">list,form</field>
         <field name="help" type="html">
-            <p class="o_view_nocontent_smiling_face">Los lives se organizan y se operan desde el panel de AndRho</p>
-            <p>Elige tus artículos en AndRho y toca "Organizar venta": aquí aparece el orden, lo apartado y lo vendido.</p>
+            <p class="o_view_nocontent_smiling_face">Aquí aparecen todos tus lives</p>
+            <p>Organízalos en las pestañas Facebook y TikTok, o desde el panel de AndRho.</p>
+        </field>
+    </record>
+
+    <!-- The tabs: one per channel, each creating lives of its own. -->
+    <record id="action_live_facebook" model="ir.actions.act_window">
+        <field name="name">Lives de Facebook</field>
+        <field name="res_model">andrho.live.sale</field>
+        <field name="view_mode">list,form</field>
+        <field name="domain">[('channel', '=', 'facebook')]</field>
+        <field name="context">{'default_channel': 'facebook'}</field>
+        <field name="help" type="html">
+            <p class="o_view_nocontent_smiling_face">Organiza tu próximo live de Facebook</p>
+            <p>Elige los productos de tu inventario. Al salir en vivo en tu Página, toca "Empezar" en el panel de AndRho:
+               AndRho aparta con el primer comentario y confirma por Messenger.</p>
+        </field>
+    </record>
+
+    <record id="action_live_tiktok" model="ir.actions.act_window">
+        <field name="name">Lives de TikTok</field>
+        <field name="res_model">andrho.live.sale</field>
+        <field name="view_mode">list,form</field>
+        <field name="domain">[('channel', '=', 'tiktok')]</field>
+        <field name="context">{'default_channel': 'tiktok'}</field>
+        <field name="help" type="html">
+            <p class="o_view_nocontent_smiling_face">Organiza tu próximo live de TikTok</p>
+            <p>Elige los productos de tu inventario y pega el enlace de tu live (tiktok.com/@tu_usuario/live).</p>
         </field>
     </record>
 </odoo>

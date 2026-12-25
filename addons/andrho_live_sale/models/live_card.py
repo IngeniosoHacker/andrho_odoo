@@ -1,8 +1,10 @@
 """A shipping card: one per buyer per live (or per sale from a post).
 
-It gathers the buyer's confirmed items, holds the stock reservation (an
-outgoing transfer, reserved with ``action_assign``) and prints on the
-"Tarjetas de envío" PDF, four 10 × 10 cm cards per letter page.
+It gathers the buyer's confirmed items in a confirmed sale order (one
+per card: the sale in Odoo's Ventas), whose delivery is the stock
+reservation, and prints on the "Tarjetas de envío" PDF, four 10 × 10 cm
+cards per letter page. Cards made before 19.0.1.4.0 kept a bare outgoing
+transfer and keep it.
 """
 from odoo import api, fields, models
 
@@ -37,6 +39,7 @@ class LiveCard(models.Model):
          ("shipped", "Enviada"), ("delivered", "Entregada")],
         default="data", required=True, index=True,
     )
+    sale_order_id = fields.Many2one("sale.order", "Pedido de venta", ondelete="set null", readonly=True, index=True)
     picking_id = fields.Many2one("stock.picking", "Reserva en inventario", ondelete="set null")
     message = fields.Char("Mensaje", compute="_compute_message")
     show_logo = fields.Boolean(compute="_compute_message")
@@ -68,21 +71,48 @@ class LiveCard(models.Model):
         return warehouse.out_type_id
 
     def _reserve(self, line):
-        """Adds line's product to this card's transfer and reserves it."""
+        """Sells line's item to the card's buyer: a line in the card's sale
+        order (created and confirmed with the first item), whose delivery
+        reserves the product in stock."""
         self.ensure_one()
-        ptype = self._picking_type()
-        if not ptype:
-            return
         self.buyer_id._ensure_partner()
-        if not self.picking_id or self.picking_id.state in ("done", "cancel"):
-            self.picking_id = self.env["stock.picking"].create({
-                "picking_type_id": ptype.id,
+        if self.picking_id and not self.sale_order_id:
+            return self._reserve_legacy(line)
+        order = self.sale_order_id
+        if not order or order.state == "cancel":
+            order = self.env["sale.order"].create({
                 "partner_id": self.buyer_id.partner_id.id,
-                "location_id": ptype.default_location_src_id.id,
-                "location_dest_id": self.env.ref("stock.stock_location_customers").id,
-                "origin": self.name,
+                "origin": self.live_id.name or self.name,
+                "client_order_ref": self.name,
             })
+            self.sale_order_id = order
+        product = line.product_id
+        # The live price is what the buyer pays: only taxes included in the
+        # price stay, so the order's total is the card's.
+        taxes = product.taxes_id.filtered(lambda t: t.company_id in (False, order.company_id) and t.price_include)
+        sol = self.env["sale.order.line"].create({
+            "order_id": order.id,
+            "product_id": product.id,
+            "name": "%s (%s)" % (product.display_name, line.live_name),
+            "product_uom_qty": 1,
+            "price_unit": line.price,
+            "technical_price_unit": line.price,
+            "discount": self.discount_pct or 0.0,
+            "tax_ids": [(6, 0, taxes.ids)],
+        })
+        line.sale_line_id = sol
+        if order.state in ("draft", "sent"):
+            order.action_confirm()
+        picking = order.picking_ids.filtered(lambda p: p.state not in ("done", "cancel"))[:1]
+        if picking:
+            self.picking_id = picking
+            picking.action_assign()
+
+    def _reserve_legacy(self, line):
+        """A card from before sale orders: its bare outgoing transfer."""
         picking = self.picking_id
+        if picking.state in ("done", "cancel"):
+            return
         self.env["stock.move"].create({
             "product_id": line.product_id.id,
             "product_uom_qty": 1,
@@ -91,12 +121,20 @@ class LiveCard(models.Model):
             "location_id": picking.location_id.id,
             "location_dest_id": picking.location_dest_id.id,
         })
-        if picking.state == "draft":
-            picking.action_confirm()
         picking.action_assign()
 
     def _unreserve(self, line):
+        """Takes line's item back out of the sale (its order line to 0; the
+        order is cancelled when nothing is left)."""
         self.ensure_one()
+        sol = line.sale_line_id
+        if sol and sol.order_id.state != "cancel":
+            order = sol.order_id
+            sol.product_uom_qty = 0
+            line.sale_line_id = False
+            if not any(order.order_line.mapped("product_uom_qty")):
+                order._action_cancel()
+            return
         picking = self.picking_id
         if not picking or picking.state in ("done", "cancel"):
             return

@@ -68,6 +68,24 @@ personal trabaja en **Reservas** (kanban y lista por estado) y en las
 **Tarjetas de envío** (Esperando datos → Por preparar → Lista → Enviada →
 Entregada; se imprimen aquí). Desde 19.0.1.2.0: `-u andrho_live_sale`.
 
+**Ventas en Odoo y reporte (19.0.1.4.0).** Cada tarjeta lleva un pedido de
+venta confirmado (`sale_stock`, nueva dependencia) con los artículos del
+comprador, el precio del live y su descuento; la entrega del pedido reserva
+el inventario. El botón "Reporte de ventas" del live (y el del panel) saca
+el PDF con cada comprador, sus productos y totales. Flujo completo:
+`andrho-founder/venta-en-vivo-facebook.md`.
+
+**Pestañas Facebook y TikTok (19.0.1.3.0).** Los lives también se organizan
+aquí: cada pestaña crea lives de su canal, con productos del inventario
+(muestra la existencia; en rojo si no hay), nombre en el live automático
+("Blusa roja 2") y el enlace. TikTok exige un enlace de tiktok.com para
+marcarlo organizado y recuerda el último (la página del live de un vendedor
+no cambia); por ahora solo guarda el live y sus productos, porque TikTok no
+tiene API para leer los comentarios. En Facebook el enlace es opcional:
+andrho-api adopta el live (le crea su sesión al listar los lives) y al tocar
+"Empezar" en el panel encuentra el live al aire en la Página. Se editan
+mientras se preparan; en vivo y terminados son de solo lectura.
+
 ### `andrho_social` (`addons/andrho_social`): Facebook e Instagram
 
 Lo que AndRho publica en Meta, dónde y cuándo. andrho-api ejecuta lo que el

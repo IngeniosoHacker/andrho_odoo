@@ -15,9 +15,14 @@
     <!-- Four 10 x 10 cm cards per page (2 x 2), dashed borders to cut. -->
     <template id="report_shipping_cards">
         <t t-call="web.html_container">
+          <!-- basic_layout: the report's charset and assets (without it,
+               accents come out garbled in the PDF). -->
+          <t t-call="web.basic_layout">
             <t t-set="company" t-value="docs[:1].env.company"/>
+            <!-- The report assets border every cell; only the cut lines stay. -->
+            <style>.o_andrho_cards td table, .o_andrho_cards td tbody, .o_andrho_cards td tr, .o_andrho_cards td td, .o_andrho_cards td th { border: 0 !important; } .o_andrho_cards td td { padding: 0.4mm 0; } .o_andrho_cards td table { border-top: 1px solid #ccc !important; }</style>
             <t t-foreach="[docs[i:i + 4] for i in range(0, len(docs), 4)]" t-as="page">
-                <div class="page" style="page-break-after: always;">
+                <div class="page o_andrho_cards" style="page-break-after: always;">
                     <table style="border-collapse: separate; border-spacing: 4mm;">
                         <t t-foreach="[page[j:j + 2] for j in range(0, len(page), 2)]" t-as="row">
                             <tr>
@@ -54,6 +59,7 @@
                     </table>
                 </div>
             </t>
+          </t>
         </t>
     </template>
 </odoo>

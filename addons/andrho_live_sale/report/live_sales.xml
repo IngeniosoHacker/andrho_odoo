@@ -1,0 +1,81 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <!-- "Ventas del live": each buyer with the items they bought, their
+         order, shipping data and totals; the live's total at the end. -->
+    <record id="action_report_live_sales" model="ir.actions.report">
+        <field name="name">Ventas del live</field>
+        <field name="model">andrho.live.sale</field>
+        <field name="report_type">qweb-pdf</field>
+        <field name="report_name">andrho_live_sale.report_live_sales</field>
+        <field name="report_file">andrho_live_sale.report_live_sales</field>
+        <field name="print_report_name">'Ventas - %s' % object.name</field>
+        <field name="binding_model_id" ref="model_andrho_live_sale"/>
+        <field name="binding_type">report</field>
+    </record>
+
+    <template id="report_live_sales">
+        <t t-call="web.html_container">
+            <t t-foreach="docs" t-as="live">
+              <t t-call="web.basic_layout">
+                <t t-set="groups" t-value="live._sales_by_buyer()"/>
+                <style>.o_andrho_sales table, .o_andrho_sales thead, .o_andrho_sales tbody, .o_andrho_sales tr, .o_andrho_sales td, .o_andrho_sales th { border: 0 !important; } .o_andrho_sales td, .o_andrho_sales th { padding: 0.6mm 1mm; } .o_andrho_sales thead tr { border-bottom: 1px solid #ccc !important; } .o_andrho_sales tr.o_total { border-top: 1px solid #ccc !important; }</style>
+                <div class="page o_andrho_sales" style="font-family: Helvetica, Arial, sans-serif; font-size: 10pt; page-break-after: always;">
+                    <h2 style="margin: 0;">Ventas del live: <t t-esc="live.name"/></h2>
+                    <p style="color: #555; margin: 2mm 0 6mm;">
+                        <t t-esc="dict(live._fields['channel'].selection).get(live.channel)"/> ·
+                        <span t-field="live.date"/> ·
+                        <t t-esc="len(groups)"/> compradores ·
+                        <t t-esc="sum(len(g['lines']) for g in groups)"/> artículos vendidos
+                    </p>
+                    <p t-if="not groups">Este live todavía no tiene ventas confirmadas.</p>
+                    <t t-foreach="groups" t-as="g">
+                        <t t-set="card" t-value="g['card']"/>
+                        <div style="border: 1px solid #ccc; border-radius: 2mm; padding: 3mm 4mm; margin-bottom: 4mm; page-break-inside: avoid;">
+                            <table style="width: 100%;">
+                                <tr>
+                                    <td><strong style="font-size: 12pt;" t-esc="card.buyer_name"/></td>
+                                    <td style="text-align: right; color: #555;">
+                                        <t t-if="card.sale_order_id">Pedido <t t-esc="card.sale_order_id.name"/> · </t>
+                                        <t t-esc="dict(card._fields['state'].selection).get(card.state)"/>
+                                    </td>
+                                </tr>
+                                <tr>
+                                    <td colspan="2" style="color: #555;">
+                                        <t t-esc="card.phone or 'Sin teléfono'"/> ·
+                                        <t t-esc="', '.join(p for p in [card.address, card.zone] if p) or 'Sin dirección'"/>
+                                    </td>
+                                </tr>
+                            </table>
+                            <table style="width: 100%; margin-top: 2mm; border-collapse: collapse;">
+                                <thead>
+                                    <tr style="border-bottom: 1px solid #ccc; text-align: left;">
+                                        <th>Nombre en el live</th><th>Producto</th><th style="text-align: right;">Precio</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    <tr t-foreach="g['lines']" t-as="line">
+                                        <td t-esc="line.live_name"/>
+                                        <td t-esc="line.product_id.display_name"/>
+                                        <td style="text-align: right;">Q<t t-esc="'%.2f' % line.price"/></td>
+                                    </tr>
+                                    <tr t-if="card.discount_pct">
+                                        <td colspan="2" style="text-align: right;">Descuento de cliente frecuente (<t t-esc="'%g' % card.discount_pct"/>%)</td>
+                                        <td style="text-align: right;">-Q<t t-esc="'%.2f' % (sum(g['lines'].mapped('price')) * card.discount_pct / 100.0)"/></td>
+                                    </tr>
+                                    <tr class="o_total">
+                                        <td colspan="2" style="text-align: right;"><strong>Total</strong></td>
+                                        <td style="text-align: right;"><strong>Q<t t-esc="'%.2f' % round(sum(g['lines'].mapped('price')) * (1 - (card.discount_pct or 0) / 100.0), 2)"/></strong></td>
+                                    </tr>
+                                </tbody>
+                            </table>
+                        </div>
+                    </t>
+                    <p t-if="groups" style="text-align: right; font-size: 12pt; margin-top: 4mm;">
+                        <strong>Total del live: Q<t t-esc="'%.2f' % sum(round(sum(g['lines'].mapped('price')) * (1 - (g['card'].discount_pct or 0) / 100.0), 2) for g in groups)"/></strong>
+                    </p>
+                </div>
+              </t>
+            </t>
+        </t>
+    </template>
+</odoo>

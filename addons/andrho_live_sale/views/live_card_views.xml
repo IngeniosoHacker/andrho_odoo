@@ -70,6 +70,7 @@
                             <field name="discount_pct"/>
                             <field name="subtotal"/>
                             <field name="total"/>
+                            <field name="sale_order_id"/>
                             <field name="picking_id"/>
                         </group>
                     </group>

@@ -125,6 +125,20 @@ class LiveSale(models.Model):
             live.state = "ready"
         return True
 
+    def action_print_sales(self):
+        """The live's sales report: each buyer with their items and totals."""
+        return self.env.ref("andrho_live_sale.action_report_live_sales").report_action(self)
+
+    def _sales_by_buyer(self):
+        """[{card, lines}] for the sales report: confirmed items per card."""
+        self.ensure_one()
+        out = []
+        for card in self.card_ids.sorted(lambda c: (c.buyer_name or "").lower()):
+            lines = card.line_ids.filtered(lambda l: l.state == "confirmed")
+            if lines:
+                out.append({"card": card, "lines": lines})
+        return out
+
     def action_back_to_draft(self):
         self.filtered(lambda l: l.state == "ready").write({"state": "draft"})
         return True
@@ -239,6 +253,7 @@ class LiveSaleLine(models.Model):
     buyer_id = fields.Many2one("andrho.live.buyer", "Comprador", ondelete="set null")
     partner_id = fields.Many2one(related="buyer_id.partner_id", string="Contacto")
     card_id = fields.Many2one("andrho.live.card", "Tarjeta de envío", ondelete="set null")
+    sale_line_id = fields.Many2one("sale.order.line", "Línea del pedido", ondelete="set null", readonly=True)
     comment_id = fields.Char("Comentario (Meta)")
     comment_text = fields.Char("Comentario")
     claimed_at = fields.Datetime("Apartado a las")

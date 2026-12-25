@@ -28,6 +28,7 @@
                 <header>
                     <button name="action_organize" type="object" string="Marcar como organizado" class="btn-primary" invisible="state != 'draft'"/>
                     <button name="action_back_to_draft" type="object" string="Seguir preparando" invisible="state != 'ready'"/>
+                    <button name="action_print_sales" type="object" string="Reporte de ventas" invisible="channel == 'tiktok' or state in ('draft', 'ready')"/>
                     <field name="state" widget="statusbar" statusbar_visible="draft,ready,live,done"/>
                 </header>
                 <sheet>

@@ -9,14 +9,58 @@ Inventario (`stock`) y los módulos que la API decidió en el registro.
 docker build -t andrho-odoo:19.0 .
 ```
 
+## Actualizar los ERPs de los clientes
+
+Una imagen nueva **no llega sola** a los clientes que ya existen: cada
+contenedor sigue con la imagen con la que se creó, y su base de datos debe
+actualizarse (`-u`) antes de arrancar con el código nuevo. Todo cambio a
+`addons/` sigue estos pasos (los scripts están en `deploy/`):
+
+1. **Sube la versión** del módulo en su `__manifest__.py` (`19.0.1.3.0` →
+   `19.0.1.4.0`). Sin eso las migraciones no corren.
+2. **Lo que hace la instalación, hazlo también en una migración.** Un
+   `post_init_hook` solo corre en bases nuevas; para las que ya existen va
+   en `migrations/<versión>/post-migrate.py` (así se hizo el español:
+   `hooks.set_spanish` lo llaman el hook y la migración 19.0.1.3.0).
+3. **Prueba la actualización en tu máquina** desde la versión que tienen los
+   clientes:
+   ```sh
+   ssh root@vps.andrho.com 'docker inspect -f "{{index .Config.Labels \"andrho.release\"}}" odoo-andrho'
+   bash deploy/test-upgrade.sh <esa versión>     # KEEP=1 para verla en :18069
+   ```
+4. **Merge a `main`.**
+5. **En el VPS, un solo comando:**
+   ```sh
+   bash /root/andrho_odoo/deploy/release.sh                 # DRY_RUN=1 para ver el plan
+   CANARY_ONLY=1 bash /root/andrho_odoo/deploy/release.sh   # solo el ERP de AndRho primero
+   ```
+   Construye `andrho-odoo:<commit>`, guarda la imagen anterior como
+   `andrho-odoo:19.0-prev`, instala estos scripts en `/opt/andrho/VPS/odoo/`,
+   actualiza primero el ERP de AndRho (`odoo-andrho`) y, si sale bien, a
+   todos los demás. Antes de tocar a cada cliente respalda su base y sus
+   archivos en `/opt/andrho/backups/<cliente>/` (guarda los últimos 5). Cada
+   contenedor queda con la etiqueta `andrho.release=<commit>` y cada paso en
+   `/opt/andrho/releases.log`. Cada ERP se detiene cerca de un minuto.
+6. **Si algo se rompe:** `bash /opt/andrho/VPS/odoo/rollback-client.sh <cliente>`
+   devuelve su base y sus archivos al último respaldo y su contenedor a la
+   imagen anterior (se pierde lo que el cliente hizo después del respaldo).
+
+Los módulos nuevos de `addons/` entran solos a la lista que se actualiza.
+**Nunca** se vuelve a correr `provision-client.sh` para un cliente que ya
+existe.
+
+La primera vez, el VPS todavía no tiene `deploy/`:
+`git -C /root/andrho_odoo fetch && git -C /root/andrho_odoo checkout --detach origin/main`
+y luego el paso 5.
+
 ### Qué hace `andrho_core` (`addons/andrho_core`)
 
 | Pieza | Archivo |
 |---|---|
 | **Entrada sin login** desde el botón ERP del panel: `/andrho/sso?t=<token>` valida un token firmado por andrho-api (HMAC-SHA256 con `andrho.sso_secret`, 60 s, un solo uso), crea al usuario de AndRho si es su primera vez (dueño y admins con los permisos del administrador; el resto, usuario de inventario) y abre la sesión. | `models/sso.py`, `models/res_users.py`, `controllers/main.py` |
 | `/web/login` y el cierre de sesión llevan de vuelta al panel de AndRho (`andrho.dashboard_url`). `?local=1` deja el formulario de Odoo para soporte. | `controllers/main.py` |
-| **Español de Guatemala por defecto** (19.0.1.3.0): al instalar (y en la migración para los ERPs que ya existen) activa `es_GT` con sus traducciones (Odoo carga es → es_419 → es_GT), lo pone a todos los usuarios, a la empresa y como idioma de los contactos nuevos, y la zona horaria America/Guatemala donde no había. Los usuarios que crea la entrada desde el panel nacen en `es_GT`. Los módulos que se instalan después llegan traducidos. Para los clientes que ya existen: `-u andrho_core`. | `hooks.py` (`set_spanish`), `models/res_users.py`, `migrations/19.0.1.3.0` |
-| **Inicio con tus módulos** (19.0.1.2.0): todos entran a `/odoo/inicio`, una tarjeta por módulo instalado y visible para el usuario (ícono, nombre en español y para qué sirve), Ajustes al final; Apps, Discuss, Link Tracker y Tests no salen. Es también la acción de inicio de cada usuario y el primer elemento del menú de apps. La migración mueve a quienes seguían en Inventario. Para los clientes que ya existen: `-u andrho_core` (`VPS/odoo/upgrade-client.sh`). | `data/home.xml`, `static/src/home/*`, `migrations/19.0.1.2.0` |
+| **Español de Guatemala por defecto** (19.0.1.3.0): al instalar (y en la migración para los ERPs que ya existen) activa `es_GT` con sus traducciones (Odoo carga es → es_419 → es_GT), lo pone a todos los usuarios, a la empresa y como idioma de los contactos nuevos, y la zona horaria America/Guatemala donde no había. Los usuarios que crea la entrada desde el panel nacen en `es_GT`. Los módulos que se instalan después llegan traducidos. Para los clientes que ya existen: ver «Actualizar los ERPs de los clientes». | `hooks.py` (`set_spanish`), `models/res_users.py`, `migrations/19.0.1.3.0` |
+| **Inicio con tus módulos** (19.0.1.2.0): todos entran a `/odoo/inicio`, una tarjeta por módulo instalado y visible para el usuario (ícono, nombre en español y para qué sirve), Ajustes al final; Apps, Discuss, Link Tracker y Tests no salen. Es también la acción de inicio de cada usuario y el primer elemento del menú de apps. La migración mueve a quienes seguían en Inventario. Para los clientes que ya existen: ver «Actualizar los ERPs de los clientes». | `data/home.xml`, `static/src/home/*`, `migrations/19.0.1.2.0` |
 | **Marca AndRho**: barra tinta con la línea menta, acciones en teal, Inter y Space Grotesk, el logo de AndRho en el menú de apps, título "AndRho ERP", sin "Powered by Odoo" ni enlaces a odoo.com, y "Volver a AndRho" en el menú del usuario. | `static/src/scss/*`, `static/src/js/webclient_cleanup.js`, `views/webclient_templates.xml` |
 | **Cómo contactar a cada contacto**: en `res.partner`, medio preferido (Messenger o WhatsApp), WhatsApp (solo si la persona escribió), fecha y canal del aviso de datos (`andrho_set_reach`), y las etiquetas "Cliente" y "Prospecto". | `models/res_partner.py`, `data/partner_tags.xml` |
 | **`mail` neutralizado** (sección 3): ningún correo sale (`ir.mail_server.send_email`), crons de correo, *publisher warranty* y digest apagados, Discuss oculto, chatter y actividades ocultos. El tracking se conserva. | `hooks.py`, `models/ir_mail_server.py` |

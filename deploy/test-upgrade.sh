@@ -7,6 +7,7 @@
 #   bash deploy/test-upgrade.sh <sha>              # base = the release clients run
 #                                                  #   (docker inspect -f '{{index .Config.Labels "andrho.release"}}' odoo-andrho)
 #   KEEP=1 bash deploy/test-upgrade.sh             # leave Odoo running on :18069 (admin/admin) to look at it
+#   MODULES=stock,andrho_core PORT=18070 bash ...   # another client's modules, another port
 #
 # 1. Builds the base commit and the working tree as images.
 # 2. Creates a database with the base image and the modules a client has
@@ -20,6 +21,7 @@ set -euo pipefail
 cd "$(git rev-parse --show-toplevel)"
 BASE="${1:-origin/main}"
 MODULES="${MODULES:-stock,sale_management,contacts,andrho_core,andrho_live_sale}"
+PORT="${PORT:-18069}"
 P="andrho-upgrade-test"
 cleanup() {
   [[ "${KEEP:-}" == "1" ]] && return
@@ -57,6 +59,7 @@ echo "$out" | grep -E "Running upgrade" || true
 if echo "$out" | grep -E "ERROR|CRITICAL|Traceback"; then echo "UPGRADE FAILED"; exit 1; fi
 
 echo "== checks"
+echo "  installed now: $(docker exec "$P-pg" psql -U odoo -d client -Atc "select string_agg(name, ',' order by name) from ir_module_module where state='installed' and (name like 'andrho%' or name in ('sale','sale_stock','sale_management','stock'))")"
 fail=0
 half="$(docker exec "$P-pg" psql -U odoo -d client -Atc "select name||' '||state from ir_module_module where state not in ('installed','uninstalled','uninstallable')")"
 [[ -z "$half" ]] || { echo "modules left half-way: $half"; fail=1; }
@@ -66,11 +69,11 @@ for m in ${mods//,/ }; do
   [[ -z "$got" ]] && { echo "  $m: not installed in the test database (skipped)"; continue; }
   if [[ "$got" == "$want" ]]; then echo "  $m: $got ok"; else echo "  $m: database $got, manifest $want"; fail=1; fi
 done
-docker run -d --name "$P-odoo" "${E[@]}" -p 18069:8069 "$P:new" odoo -d client --db-filter=client >/dev/null
+docker run -d --name "$P-odoo" "${E[@]}" -p "$PORT":8069 "$P:new" odoo -d client --db-filter=client >/dev/null
 for _ in $(seq 1 60); do
-  if curl -fs http://127.0.0.1:18069/web/health >/dev/null 2>&1; then echo "  server: /web/health ok"; break; fi
+  if curl -fs http://127.0.0.1:$PORT/web/health >/dev/null 2>&1; then echo "  server: /web/health ok"; break; fi
   sleep 2
 done
-curl -fs http://127.0.0.1:18069/web/health >/dev/null 2>&1 || { echo "  server doesn't answer"; fail=1; }
-[[ "${KEEP:-}" == "1" ]] && echo "Odoo on http://127.0.0.1:18069/web/login?local=1 (admin/admin). Clean up: KEEP= bash deploy/test-upgrade.sh is not needed; docker rm -f $P-odoo $P-pg; docker network rm $P; docker volume rm $P-fs"
+curl -fs http://127.0.0.1:$PORT/web/health >/dev/null 2>&1 || { echo "  server doesn't answer"; fail=1; }
+[[ "${KEEP:-}" == "1" ]] && echo "Odoo on http://127.0.0.1:$PORT/web/login?local=1 (admin/admin). Clean up: KEEP= bash deploy/test-upgrade.sh is not needed; docker rm -f $P-odoo $P-pg; docker network rm $P; docker volume rm $P-fs"
 [[ "$fail" == "0" ]] && echo "== OK: base $base_sha upgrades cleanly" || { echo "== FAILED"; exit 1; }
